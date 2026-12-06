@@ -85,9 +85,9 @@ class AuthController extends Controller
 
         // SEC-10: `role` is no longer mass assignable (a submitted
         // "role=admin" is not part of $validated and can never reach this
-        // line). Registration always creates a normal account through a
-        // direct, explicit assignment on the server side.
-        $user->role = 'user';
+        // line). Registration always creates a normal patient account
+        // through a direct, explicit assignment on the server side.
+        $user->role = User::ROLE_PATIENT;
         $user->save();
 
         $notificationSent = $this->sendVerificationNotification($user);
@@ -174,7 +174,7 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Login successful.',
             'token' => $token,
-            'user' => $user,
+            'user' => $this->userWithDoctor($user),
         ]);
     }
 
@@ -281,7 +281,7 @@ class AuthController extends Controller
      */
     public function user(Request $request)
     {
-        return response()->json($request->user());
+        return response()->json($this->userWithDoctor($request->user()));
     }
 
     /**
@@ -320,7 +320,7 @@ class AuthController extends Controller
         $user->fill($validated);
         $user->save();
 
-        return response()->json($user);
+        return response()->json($this->userWithDoctor($user));
     }
 
     /**
@@ -359,6 +359,23 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Password changed successfully.',
         ]);
+    }
+
+    /**
+     * Attach the linked Doctor record to a doctor account only.
+     *
+     * Admin and patient payloads keep their exact existing shape (no
+     * `doctor` key). For a doctor account the extra key is additive and
+     * `null` when the account has not been linked yet, so the client can
+     * distinguish an unlinked account from a missing field.
+     */
+    private function userWithDoctor(User $user): User
+    {
+        if ($user->isDoctor()) {
+            $user->loadMissing('doctor');
+        }
+
+        return $user;
     }
 
     /**

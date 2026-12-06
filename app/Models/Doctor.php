@@ -24,6 +24,16 @@ class Doctor extends Model implements HasMedia
     ];
 
     /**
+     * The account link is server-managed (app:doctor) and must never leak
+     * through the public doctor endpoints or nested API payloads.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'user_id',
+    ];
+
+    /**
      * The canonical specialty record backing this doctor.
      *
      * IMPORTANT: never eager-load this relation on models that are
@@ -40,9 +50,29 @@ class Doctor extends Model implements HasMedia
         return $this->belongsTo(Specialty::class);
     }
 
+    /**
+     * The optional login account for this doctor. The link is nullable
+     * and unique: a directory record may exist without an account, and a
+     * user may be linked to at most one doctor.
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public function appointments()
     {
         return $this->hasMany(Appointment::class);
+    }
+
+    /**
+     * Every Doctor-account assignment this directory record has ever had.
+     * Old assignments are retained (and archived) so note ownership can
+     * survive account relinking.
+     */
+    public function authorIdentities()
+    {
+        return $this->hasMany(DoctorAuthorIdentity::class);
     }
     public function reviews()
     {

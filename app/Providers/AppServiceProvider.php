@@ -55,13 +55,12 @@ class AppServiceProvider extends ServiceProvider
                 'hash' => $matches[2] ?? '',
             ] + $query;
 
-            $frontendVerifyUrl = rtrim((string) (config('app.frontend_url') ?: config('app.url')), '/')
-                . '/verify-email?' . http_build_query($frontendQuery);
+            $backendVerifyUrl = $temporarySignedUrl;
 
             return (new MailMessage)
                 ->subject('Verify your email address')
                 ->line('Welcome to the clinic! Please confirm your email address to activate your account.')
-                ->action('Verify Email Address', $frontendVerifyUrl)
+                ->action('Verify Email Address', $backendVerifyUrl)
                 ->line('This link expires in 60 minutes. If it has expired, request a new one from the login page.')
                 ->line('If you did not create an account, no further action is required.');
         });

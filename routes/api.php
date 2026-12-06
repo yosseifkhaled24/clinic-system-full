@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\StripeWebhookController;
 use App\Http\Controllers\Api\ChatbotController;
 use App\Http\Controllers\Api\SpecialtyController;
+use App\Http\Controllers\Api\DoctorPrivateNoteController;
 
 /*
 |--------------------------------------------------------------------------
@@ -228,4 +229,22 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('contact-messages', ContactMessageController::class)
         ->only(['index', 'show', 'destroy'])
         ->middleware('admin');
+
+    // Phase 2 — Doctor Private Notes.
+    //
+    // Doctor-only: `auth:sanctum` (outer group) + `doctor` (role AND a
+    // linked Doctor directory record). The author is always derived from
+    // that linked record; no doctor_id/author_id is accepted from input.
+    Route::middleware('doctor')->prefix('doctor')->group(function () {
+        Route::get('/appointments/{appointment}/private-notes', [DoctorPrivateNoteController::class, 'index']);
+        Route::post('/appointments/{appointment}/private-notes', [DoctorPrivateNoteController::class, 'store']);
+
+        // Retained notes stay readable by their original doctor after the
+        // appointment is deleted, so a flat own-notes list and show route
+        // are required in addition to the appointment-scoped list.
+        Route::get('/private-notes', [DoctorPrivateNoteController::class, 'all']);
+        Route::get('/private-notes/{privateNote}', [DoctorPrivateNoteController::class, 'show'])->whereNumber('privateNote');
+        Route::patch('/private-notes/{privateNote}', [DoctorPrivateNoteController::class, 'update'])->whereNumber('privateNote');
+        Route::delete('/private-notes/{privateNote}', [DoctorPrivateNoteController::class, 'destroy'])->whereNumber('privateNote');
+    });
 });

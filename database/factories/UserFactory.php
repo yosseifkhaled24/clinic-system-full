@@ -39,6 +39,24 @@ class UserFactory extends Factory
     }
 
     /**
+     * A doctor account. Tests must still link it to a Doctor record when
+     * they exercise doctor-scoped routes.
+     */
+    public function doctor(): static
+    {
+        return $this->state(fn () => ['role' => 'doctor']);
+    }
+
+    /**
+     * The canonical patient role (the factory default remains the legacy
+     * 'user' value so existing fixtures keep their historical behavior).
+     */
+    public function patient(): static
+    {
+        return $this->state(fn () => ['role' => 'patient']);
+    }
+
+    /**
      * SEC-03: accounts that still need to confirm their email address.
      */
     public function unverified(): static

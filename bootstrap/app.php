@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
+            'doctor' => \App\Http\Middleware\DoctorMiddleware::class,
         ]);
 
         // SEC-17: global security headers for every Laravel response

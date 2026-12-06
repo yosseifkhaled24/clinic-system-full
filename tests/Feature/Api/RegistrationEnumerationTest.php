@@ -85,7 +85,7 @@ test('the successful registration contract is unchanged (201 + verification fiel
 
     $user = User::where('email', $payload['email'])->first();
     expect($user)->not->toBeNull()
-        ->and($user->role)->toBe('user')
+        ->and($user->role)->toBe('patient')
         ->and($user->email_verified_at)->toBeNull();
 
     Notification::assertSentTo($user, \Illuminate\Auth\Notifications\VerifyEmail::class);

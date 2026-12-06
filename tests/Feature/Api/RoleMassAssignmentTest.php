@@ -9,8 +9,8 @@ use Laravel\Sanctum\Sanctum;
 |--------------------------------------------------------------------------
 |
 | `role` was removed from User::$fillable. Role assignment now happens
-| only through explicit server-side writes (API registration pins 'user',
-| the seeder pins 'admin'). Factories still work because Laravel builds
+| only through explicit server-side writes (API registration pins
+| 'patient', the seeder pins 'admin'). Factories still work because Laravel builds
 | factory models under Model::unguarded() — existing role records and
 | admin accounts are untouched.
 |
@@ -39,8 +39,8 @@ test('SEC-10: registration ignores a submitted role and always creates a normal 
 
     $user = User::where('email', $payload['email'])->firstOrFail();
 
-    expect($user->role)->toBe('user')
-        ->and($response->json('user.role'))->toBe('user');
+    expect($user->role)->toBe('patient')
+        ->and($response->json('user.role'))->toBe('patient');
 });
 
 test('SEC-10: the User model no longer mass-assigns role', function () {

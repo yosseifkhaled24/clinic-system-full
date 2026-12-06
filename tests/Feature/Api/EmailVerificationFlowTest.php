@@ -87,7 +87,7 @@ test('registration creates an unverified account, issues no token, and sends the
     $user = User::where('email', $payload['email'])->first();
     expect($user)->not->toBeNull()
         ->and($user->email_verified_at)->toBeNull()
-        ->and($user->role)->toBe('user');
+        ->and($user->role)->toBe('patient');
 
     Notification::assertSentTo($user, VerifyEmail::class);
 });

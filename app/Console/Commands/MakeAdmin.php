@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\Hash;
  *    direct property write;
  *  - the account is marked verified, because the login flow rejects
  *    unverified addresses;
+ *  - an account linked to a Doctor record is refused: promoting it would
+ *    leave doctors.user_id pointing at an admin and break the doctor-role
+ *    invariant enforced by app:doctor;
  *  - it is idempotent: an existing account is promoted, never
  *    re-created, and its password is never silently changed.
  */
@@ -58,6 +61,16 @@ class MakeAdmin extends Command
 
     private function promote(User $user, string $email): int
     {
+        // Admin/Doctor invariant: a doctor account must keep the 'doctor'
+        // role so DoctorMiddleware continues to authorize it. Promoting it
+        // to 'admin' would leave doctors.user_id pointing at an admin and
+        // permanently break the link (MakeDoctor refuses to re-link).
+        if ($user->doctor()->exists()) {
+            $this->error("{$email} is linked to a Doctor record and cannot be promoted to administrator. Unlink the Doctor record and re-run app:doctor if a doctor login is still required.");
+
+            return self::FAILURE;
+        }
+
         if ($user->role === 'admin') {
             $this->info("{$email} already is an administrator. Password unchanged.");
 
