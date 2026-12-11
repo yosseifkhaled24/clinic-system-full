@@ -55,12 +55,19 @@ class AppServiceProvider extends ServiceProvider
                 'hash' => $matches[2] ?? '',
             ] + $query;
 
-            $backendVerifyUrl = $temporarySignedUrl;
+            // The clicked link is the FRONTEND status page, carrying the
+            // signed parameters as query string: the page moves id/hash
+            // back into the path and keeps expires&signature in their
+            // original order, so the rebuilt backend request produces the
+            // identical HMAC Laravel validated the original URL with.
+            $frontendUrl = rtrim((string) (config('app.frontend_url') ?: config('app.url')), '/');
+
+            $actionUrl = $frontendUrl . '/verify-email?' . http_build_query($frontendQuery);
 
             return (new MailMessage)
                 ->subject('Verify your email address')
                 ->line('Welcome to the clinic! Please confirm your email address to activate your account.')
-                ->action('Verify Email Address', $backendVerifyUrl)
+                ->action('Verify Email Address', $actionUrl)
                 ->line('This link expires in 60 minutes. If it has expired, request a new one from the login page.')
                 ->line('If you did not create an account, no further action is required.');
         });

@@ -11,6 +11,7 @@ use App\Models\Doctor;
 use App\Models\DoctorSchedule;
 use App\Models\Patient;
 use App\Models\Service;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -127,6 +128,9 @@ class AppointmentController extends Controller
                     'completed',
                     'cancelled',
                     'no_show',
+                    // Queue Skip & Recall: filterable like every other
+                    // status. Setting it stays doctor-only (skip endpoint).
+                    'skipped',
                 ]),
             ],
         ]);
@@ -137,7 +141,22 @@ class AppointmentController extends Controller
         $query = Appointment::with(['doctor', 'patient', 'service']);
 
         if ($request->user()->role !== 'admin') {
-            $query->where('user_id', $request->user()->id);
+            // Role-scoped index. A LINKED doctor sees their CLINICAL
+            // schedule — every appointment where they are the treating
+            // doctor — instead of the patient-style `user_id` list, which
+            // for a doctor account would show bookings they made through
+            // the public form rather than their patients. An unlinked
+            // doctor role has no Doctor record to scope by yet, so it
+            // keeps the patient fallback until an operator links one.
+            $linkedDoctor = $request->user()->isDoctor()
+                ? $request->user()->doctor
+                : null;
+
+            $query->when(
+                $linkedDoctor !== null,
+                fn (Builder $query) => $query->where('doctor_id', $linkedDoctor->id),
+                fn (Builder $query) => $query->where('user_id', $request->user()->id)
+            );
         }
 
         // D: the admin list is chronological (oldest day first) with
@@ -280,7 +299,7 @@ class AppointmentController extends Controller
     {
         if (
             $request->user()->role !== 'admin' &&
-            $appointment->user_id !== $request->user()->id
+            ! $this->canViewAppointment($request->user(), $appointment)
         ) {
             return response()->json([
                 'message' => 'Forbidden'
@@ -292,6 +311,30 @@ class AppointmentController extends Controller
               $appointment->load(['doctor', 'patient', 'service',])
             )
         );
+    }
+
+    /**
+     * Who may open one appointment: the account that booked it (owner,
+     * unchanged), the TREATING doctor (the caller's linked Doctor record
+     * matches appointment.doctor_id), or an admin. Every other account —
+     * a different linked doctor, an unlinked doctor role, any patient —
+     * still gets 403, so this widens access only to the doctor who is
+     * actually on the case.
+     */
+    private function canViewAppointment(User $user, Appointment $appointment): bool
+    {
+        if ($appointment->user_id === $user->id) {
+            return true;
+        }
+
+        if (! $user->isDoctor()) {
+            return false;
+        }
+
+        $linkedDoctor = $user->doctor;
+
+        return $linkedDoctor !== null
+            && (int) $appointment->doctor_id === (int) $linkedDoctor->id;
     }
 
     /**

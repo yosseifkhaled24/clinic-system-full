@@ -152,6 +152,16 @@ class MakeDoctor extends Command
                 $doctor->user_id = $user->id;
                 $doctor->saveQuietly();
 
+                // ONE identity per assignment: this is the immutable
+                // ownership scope historical private notes are tied to.
+                // Re-linking the same directory record later produces a
+                // different identity, so old notes are never inherited
+                // implicitly and no note ownership moves here.
+                DoctorAuthorIdentity::create([
+                    'doctor_id' => $doctor->id,
+                    'user_id' => $user->id,
+                ]);
+
                 return ['user' => $user];
             });
         } catch (UniqueConstraintViolationException) {

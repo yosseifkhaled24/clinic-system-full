@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\StripeWebhookController;
 use App\Http\Controllers\Api\ChatbotController;
 use App\Http\Controllers\Api\SpecialtyController;
 use App\Http\Controllers\Api\DoctorPrivateNoteController;
+use App\Http\Controllers\Api\PrivateNoteTransferController;
 
 /*
 |--------------------------------------------------------------------------
@@ -236,6 +237,16 @@ Route::middleware('auth:sanctum')->group(function () {
     // linked Doctor directory record). The author is always derived from
     // that linked record; no doctor_id/author_id is accepted from input.
     Route::middleware('doctor')->prefix('doctor')->group(function () {
+        // Queue Skip & Recall — the linked doctor's OWN today queue.
+        // Same doctor middleware and same linked-identity rule as the
+        // notes below: the read is scoped to the linked Doctor, and the
+        // skip/recall writes re-scope the appointment under a row lock
+        // (foreign or non-today rows answer 404/422, never a silent
+        // success). The admin GET /queue endpoints stay untouched.
+        Route::get('/queue', [QueueController::class, 'mine']);
+        Route::post('/queue/{appointment}/skip', [QueueController::class, 'skip'])->whereNumber('appointment');
+        Route::post('/queue/{appointment}/recall', [QueueController::class, 'recall'])->whereNumber('appointment');
+
         Route::get('/appointments/{appointment}/private-notes', [DoctorPrivateNoteController::class, 'index']);
         Route::post('/appointments/{appointment}/private-notes', [DoctorPrivateNoteController::class, 'store']);
 
@@ -247,4 +258,17 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/private-notes/{privateNote}', [DoctorPrivateNoteController::class, 'update'])->whereNumber('privateNote');
         Route::delete('/private-notes/{privateNote}', [DoctorPrivateNoteController::class, 'destroy'])->whereNumber('privateNote');
     });
+
+    // Phase 2 — explicit ADMIN transfer of historical private-note
+    // ownership. Admin-only (`admin` middleware: doctors and patients
+    // answer 403, guests 401) and identifier-only: these endpoints never
+    // read or return note content. The summary route sits under
+    // /doctors/{doctor}/... (three segments) so it cannot collide with
+    // the public GET /doctors/{doctor} resource route.
+    Route::get('/private-note-transfers', [PrivateNoteTransferController::class, 'index'])
+        ->middleware('admin');
+    Route::post('/private-note-transfers', [PrivateNoteTransferController::class, 'store'])
+        ->middleware('admin');
+    Route::get('/doctors/{doctor}/private-note-summary', [PrivateNoteTransferController::class, 'doctorSummary'])
+        ->middleware('admin');
 });

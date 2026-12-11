@@ -4,6 +4,7 @@ use App\Exports\DailyRevenueExport;
 use App\Exports\TodayAppointmentsExport;
 use App\Models\Appointment;
 use App\Models\Doctor;
+use App\Models\DoctorAuthorIdentity;
 use App\Models\DoctorPrivateNote;
 use App\Models\Patient;
 use App\Models\User;
@@ -61,7 +62,16 @@ function dpnAppointment(Doctor $doctor, array $overrides = []): Appointment
 
 function dpnMakeNote(Doctor $doctor, Appointment $appointment, string $content): DoctorPrivateNote
 {
+    // Mirror the API: every note is stamped with the author identity of
+    // the (doctor, account) assignment it was written under. The identity
+    // is the ownership scope an admin transfer moves.
+    $identity = DoctorAuthorIdentity::query()->firstOrCreate([
+        'doctor_id' => $doctor->id,
+        'user_id' => $doctor->user_id,
+    ]);
+
     $note = new DoctorPrivateNote();
+    $note->author_identity_id = $identity->id;
     $note->doctor_id = $doctor->id;
     $note->doctor_name = $doctor->name;
     $note->appointment_id = $appointment->id;

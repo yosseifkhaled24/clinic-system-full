@@ -68,8 +68,27 @@ class UpdateAppointmentRequest extends FormRequest
             // (staff). Non-admins get 422 if they try; patients cancel
             // their own appointments via DELETE, which is guarded in
             // the controller.
+            // Queue Skip & Recall: `skipped` is accepted ONLY to keep an
+            // already-skipped row intact while an admin edits it (notes,
+            // doctor, date) — the generic update may never TRANSITION a
+            // row INTO skipped, because that state belongs exclusively to
+            // the doctor's Skip action (with its own ownership and
+            // current-turn validation).
             'status' => $isAdmin
-                ? 'sometimes|required|in:pending,arrived,in_progress,completed,cancelled,no_show'
+                ? [
+                    'sometimes',
+                    'required',
+                    'in:pending,arrived,in_progress,completed,cancelled,no_show,skipped',
+                    function ($attribute, $value, $fail) {
+                        $current = $this->route('appointment');
+
+                        if ($value === 'skipped'
+                            && $current instanceof Appointment
+                            && $current->status !== 'skipped') {
+                            $fail('The skipped status can only be set from the doctor queue Skip action.');
+                        }
+                    },
+                ]
                 : 'prohibited',
 
             // payment_status / payment_method / paid_at are intentionally

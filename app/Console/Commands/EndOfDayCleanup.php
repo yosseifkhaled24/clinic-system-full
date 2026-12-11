@@ -26,6 +26,9 @@ use Illuminate\Console\Command;
  *   completed + UNPAID -> 'needs_investigation' flag set (the revenue
  *                         export already excludes it: completed+paid only)
  *   cancelled / no_show-> retained untouched
+ *   skipped (Queue Skip & Recall) -> retained untouched: the original
+ *     queue record must survive, so an expired skip is never deleted,
+ *     no_show'd or otherwise rewritten by this command
  *
  * Idempotent by construction: deleted rows are gone, no-show rows are
  * terminal, and the flag is only set when unset. Supports --dry-run to
@@ -130,7 +133,9 @@ class EndOfDayCleanup extends Command
                         }
                     }
 
-                    // completed+paid, cancelled, no_show: retained untouched.
+                    // completed+paid, cancelled, no_show, skipped:
+                    // retained untouched (a skipped row's queue record
+                    // is preserved by design — see the class docblock).
                 }
             });
 

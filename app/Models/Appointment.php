@@ -24,6 +24,7 @@ class Appointment extends Model
     'paid_at',
 
     'status',
+    'skipped_at',
     'notes',
     'needs_investigation',
 ];
@@ -31,6 +32,7 @@ class Appointment extends Model
     protected $casts = [
     'appointment_date' => 'date',
     'paid_at' => 'datetime',
+    'skipped_at' => 'datetime',
     'service_price' => 'decimal:2',
     'needs_investigation' => 'boolean',
 ];
@@ -38,9 +40,12 @@ class Appointment extends Model
     /**
      * Statuses that still hold daily capacity or block a same-day rebooking.
      * Cancelled and no-show appointments release their slot (D1) but their
-     * queue numbers are never recycled.
+     * queue numbers are never recycled. A SKIPPED row (Queue Skip &
+     * Recall) still occupies the slot: the patient left the current turn
+     * but remains recallable into today's queue, so the booking must not
+     * be reissued underneath them.
      */
-    public const ACTIVE_STATUSES = ['pending', 'arrived', 'in_progress', 'completed'];
+    public const ACTIVE_STATUSES = ['pending', 'arrived', 'in_progress', 'completed', 'skipped'];
 
     /**
      * SEC-06: the ONLY statuses that may enter online checkout (approved
